@@ -17,7 +17,7 @@
  *   - auction:presence { auctionId, participants, spectators }
  */
 import { io, type Socket } from 'socket.io-client';
-import { API_URL } from '../config';
+import { API_PATH } from '../config';
 import { syncServerTime } from '../lib/serverClock';
 import type { Auction, AuctionStatus, Bid } from '../types';
 import { refreshSession } from './api';
@@ -95,7 +95,8 @@ let refreshedOnce = false;
 export const getSocket = () => {
   if (socket) return socket;
 
-  socket = io(API_URL, {
+  socket = io({
+    path: `${API_PATH}/socket.io`,
     withCredentials: true,
     autoConnect: false,
     reconnection: true,

@@ -3,11 +3,15 @@
 Guia de estado do projeto para pessoas e agentes de código. **Atualize este arquivo sempre que
 uma rota, evento ou regra mudar** — principalmente a seção [O que falta fazer](#o-que-falta-fazer).
 
-> Última atualização: 14/11/2026 (madrugada) — **sala só no Redis**: durante a disputa os lances vivem
+> Última atualização: 27/12/2026 — **deploy em imagem única** (PostgreSQL + Redis + API + nginx) publicada no
+> GHCR; dados em `/data`; site em qualquer domínio ou rota (`BASE_PATH`), em HTTP ou HTTPS; em dev, só os
+> bancos ficam no Docker. O front chama a API sempre em `<base>/api`.
+>
+> Antes: 14/11/2026 (madrugada) — **sala só no Redis**: durante a disputa os lances vivem
 > apenas no Redis (scripts Lua atômicos) e vão para o PostgreSQL de uma vez no fechamento
 > (`services/Settlement.ts`); regra de queda por `startsAt`; deploy simplificado (sem swap, sem MinIO).
 >
-> Antes: 14/11/2026 (noite) — Nível 2 completo: busca de comitentes (RF22), filtro por estado e
+> 14/11/2026 (noite) — Nível 2 completo: busca de comitentes (RF22), filtro por estado e
 > busca sem acentos (RF21), conta (nome/excluir), edição de item com ordem das fotos/capa, ordem dos itens do
 > lote, seed de demonstração (RNF04), mensagens da API em português, e2e com Playwright. Infra para VM de
 > 1 vCPU / 1 GB: fotos no disco (MinIO removido), imagens construídas no GitHub Actions, limites de memória.
@@ -27,9 +31,9 @@ disputa os lances são transmitidos em tempo real para todos na sala.
 | Banco | PostgreSQL 17 + Prisma 7 | `api/src/prisma/` | Usuário, Item, Leilão, Itens do leilão, **Lance** (gravados no fechamento) |
 | Tempo real | Socket.IO 4 + `@socket.io/redis-adapter` | `api/src/socket/` | join (com snapshot), leave, role, bid, status, presence |
 | Sala Em andamento | Redis 7 (ioredis, AOF) | `api/src/redis/`, `services/RoomState.ts`, `services/Settlement.ts` | Estado, **todos os lances**, idempotência, prazos, presença, sessão, rate limit |
-| Testes da API | Vitest 3 + Supertest + socket.io-client | `api/tests/` | 87 testes (unitários + integração com Postgres/Redis reais) |
+| Testes da API | Vitest 3 + Supertest + socket.io-client | `api/tests/` | 92 testes (unitários + integração com Postgres/Redis reais) |
 | Testes e2e | Playwright (Chromium) | `app/e2e/` | Jornada de lance com 4 navegadores (RF04, RF09, RF10, RF24, RF25, RF26) |
-| Fotos | Disco da VM (volume `uploads`), servidas pelo nginx | `api/src/utils/storage.ts` | Pronto |
+| Fotos | Disco da VM (`/data/uploads`), servidas pelo nginx | `api/src/utils/storage.ts` | Pronto |
 | Front-end | React 19, Vite 8, React Router 7, Axios, socket.io-client, lucide-react | `app/` | Todas as telas do design implementadas |
 | Design | HTML de referência + tokens | `design/` | Referência, não rodar |
 
@@ -62,16 +66,15 @@ navegador ──HTTP (cookies httpOnly)──▶ API Express ──▶ PostgreSQ
 ## 2. Como rodar
 
 ```bash
-# Tudo (dev, com hot reload) — API na 3333, front na 5173
-cp .env.example .env                 # opcional; tudo tem default
-cp api/.env.example api/.env
-cp app/.env.example app/.env         # VITE_API_URL=http://localhost:3333
-docker compose up -d                 # postgres, redis, api, app
-docker compose exec api npm run db:seed   # contas de demo (senha arremate123), ver README
-
-# Alternativa: front fora do Docker (pare o serviço app antes: docker compose stop app)
-cd app && npm install && npm run dev
+docker compose up -d                 # só os bancos: PostgreSQL :5432 e Redis :6379
+cd api && cp .env.example .env && npm install
+npm run db:deploy && npm run db:seed # tabelas e contas de demo (senha arremate123)
+npm run dev                          # API na 3333
+cd app && npm install && npm run dev # site na 5173 (outro terminal)
 ```
+
+A API e o front rodam com o Node local. O Vite repassa `/api` (sem o prefixo) e `/uploads` para a 3333, no
+papel que o nginx tem em produção; o front não tem variáveis de ambiente.
 
 Scripts do front: `npm run dev`, `npm run build` (tsc + vite), `npm run lint`.
 Scripts da API: `npm run dev`, `npm test`, `npm run test:unit`, `npm run typecheck` (src + tests),
@@ -79,7 +82,8 @@ Scripts da API: `npm run dev`, `npm test`, `npm run test:unit`, `npm run typeche
 
 Testes da API: precisam do Postgres e do Redis do compose no ar. Usam o banco `leilao_test`
 (criado e migrado automaticamente) e o Redis DB 15 — não tocam nos dados de dev. A gravação de fotos é mockada.
-E2E: `cd app && npm run test:e2e` (precisa do compose no ar; o globalSetup cria uma sala com `db:seed -- --sala`).
+E2E: `cd app && npm run test:e2e` (precisa de bancos, API e front rodando; o globalSetup cria uma sala com
+`db:seed -- --sala`). Contra a imagem: `E2E_BASE_URL=http://servidor/arremate E2E_SEED_CMD='docker exec arremate seed --sala'`.
 
 ⚠️ Em dev, o `tsx watch` reinicia a API a cada arquivo salvo, e a regra de queda cancela os
 leilões Em andamento. Para testar a sala enquanto mexe na API: `AUCTION_CANCEL_RUNNING_ON_BOOT=false`.
@@ -89,19 +93,21 @@ Para a demo, use leilões curtos: no `api/.env`, `AUCTION_MIN_LEAD_SECONDS=60` e
 
 ### Deploy (produção)
 
-- **A VM tem 1 vCPU e 1 GB de RAM.** Não construir imagens nela nem adicionar serviços sem medir.
-- Workflow `.github/workflows/deploy.yml` (push na `main` ou manual): job `build` constrói
-  `api/Dockerfile` e `app/Dockerfile` no GitHub e publica no GHCR (tag = commit); job `deploy` entra por
-  SSH (`SSH_HOST`, `SSH_USER`, `SSH_PRIVATE_KEY`, `SSH_PORT`, `DEPLOY_PATH`, `PUBLIC_URL`), faz login
-  temporário no GHCR e roda `deploy.sh` com `API_IMAGE`/`APP_IMAGE`.
-- `deploy.sh`: `git reset --hard`, cria o `.env` na primeira vez, **pull** das imagens (`API_IMAGE`/`APP_IMAGE`
-  obrigatórias; nunca constrói na VM) e `up -d --no-build`. O swap é configurado à mão na VM.
-- `compose.prod.yml`: Postgres ajustado para pouca RAM (shared_buffers 64 MB, 20 conexões), Redis com
-  AOF (`everysec`, volume `redis_data` — os lances da disputa só existem lá), limites de memória por serviço, logs com rotação. O nginx
-  (**8080**) serve a SPA, `/uploads` (volume compartilhado, só leitura) e faz proxy de `/user`, `/auth`,
-  `/item`, `/auction`, `/health` e `/socket.io`. A API confia no `X-Forwarded-For` (`TRUST_PROXY`) para o
-  rate limit ver o IP real.
-- Medido localmente com a stack de produção: ≈ 115 MB em repouso (api 75, postgres 23, redis 9, nginx 7).
+- **Uma imagem com tudo** (`Dockerfile` na raiz, base Alpine): `ghcr.io/jsantos43/arremate`. O workflow
+  `.github/workflows/imagem.yml` a publica a cada push na `main` (tags `latest` e hash do commit). O servidor
+  só precisa de `deploy/compose.yml` e é atualizado à mão: `docker compose pull && docker compose up -d`.
+- `deploy/entrypoint.sh`: prepara `/data`, gera o `jwt_secret`, cria o banco na primeira vez, sobe PostgreSQL
+  e Redis (só em 127.0.0.1), aplica as migrations e sobe API e nginx. Se um processo cair, o container sai
+  e o Docker reinicia tudo (e a regra de queda vale).
+- **Persistência**: só `/data` (`postgres/`, `redis/`, `uploads/`, `jwt_secret`), ligado a uma pasta do servidor.
+- **`BASE_PATH`** (`""` ou `"/arremate"`): o front é construído com o marcador `/__BASE_PATH__/`, trocado ao
+  iniciar no HTML/JS/CSS e em `deploy/nginx.conf`. No código, nunca escrever caminhos absolutos fora do
+  React Router: usar `import.meta.env.BASE_URL` / `API_PATH`.
+- **HTTP e HTTPS**: `secure` segue o `X-Forwarded-Proto`; em HTTPS os cookies se chamam `__Secure-*`
+  (`utils/cookies.ts`) para não bloquear o login em HTTP. O HSTS do helmet fica desligado de propósito.
+- **Alvo: VM de 1 vCPU e 1 GB.** Limite de 700 MB no compose; medido ≈ 155 MB em repouso. Não construir na VM.
+- Trocar a versão principal do PostgreSQL (17) exige migrar os dados.
+- `docker compose exec arremate seed [--sala]` roda o seed em produção.
 
 ---
 
@@ -133,7 +139,9 @@ Para a demo, use leilões curtos: no `api/.env`, `AUCTION_MIN_LEAD_SECONDS=60` e
 
 Formato de erro padrão: `{ success: false, error: CODE, message, details: string[] }`.
 Respostas de leilão trazem `serverTime` para o front sincronizar o relógio (RF16).
-Autenticação: cookies httpOnly `accessToken` (15 min) e `refreshToken` (7 dias, `path=/auth`, rotativo).
+Autenticação: cookies httpOnly `accessToken` (15 min) e `refreshToken` (7 dias, rotativo),
+com o prefixo `__Secure-` em HTTPS e `path` em `API_PUBLIC_PATH` (padrão `/api`) e `API_PUBLIC_PATH/auth`.
+As rotas abaixo são as da API; no navegador ficam em `<base>/api/...`.
 
 ### Auth / Usuário
 | Método | Rota | Acesso | Notas |
@@ -225,7 +233,7 @@ Implementado a partir de `design/DESIGN.md` + `design/telas/*.html` + `design/to
 Estrutura:
 ```
 app/src/
-  config.ts              limites (fotos, nomes, prazos), durações, VITE_API_URL
+  config.ts              limites (fotos, nomes, prazos), durações, API_PATH (<base>/api)
   types.ts               tipos espelhando as respostas da API
   lib/format.ts          dinheiro (centavos→BRL), parse de valor, datas no fuso de quem vê,
                          "Marina T.", iniciais, cor de avatar por hash, tabela de incremento
@@ -336,13 +344,12 @@ encerrar sem lances e cancelar.
 - [x] Filtro por estado na listagem (RF21) e faixa com os itens do lote na Sala.
 - [x] E2E da jornada de lance (Playwright, `app/e2e/`).
 - [ ] Testes de componente (Vitest + Testing Library).
-- [x] Serviço `app` no `compose.yml` (Vite dev em http://localhost:5173, porta via `APP_PORT`).
 
 ### Infra / entrega
-- [x] `.env` de produção, segredos e deploy automático (GitHub Actions + `deploy.sh` + `compose.prod.yml`).
+- [x] Imagem única publicada pelo GitHub Actions no GHCR; servidor só com `deploy/compose.yml`.
 - [x] Fotos no disco da VM (RF07 foi riscado); MinIO removido de vez (sem importação).
-- [x] Imagens construídas no GitHub Actions (GHCR); VM só faz pull. Limites de memória, logs com rotação.
-- [ ] TLS/domínio (bônus 7.2): pôr um proxy com HTTPS (ex.: Caddy) na frente do nginx.
+- [x] Funciona na raiz ou numa rota de um domínio, em HTTP e HTTPS. Limite de memória, logs com rotação.
+- [ ] TLS/domínio (bônus 7.2): configurar o certificado no nginx do servidor (exemplo no README).
 - [ ] Preencher a URL pública no README.
 - [x] README raiz com instruções de dev e deploy.
 

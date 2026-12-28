@@ -3,8 +3,9 @@
 API do leilão em tempo real: Express 5 + Prisma 7 (PostgreSQL) + Redis + Socket.IO.
 
 ```bash
-docker compose up -d          # na raiz: postgres, redis, api (porta 3333) e app
-npm run dev                   # ou rode a API fora do Docker (pare o serviço api antes)
+docker compose up -d          # na raiz: postgres e redis
+npm run db:deploy             # aplica as migrations
+npm run dev                   # API na 3333 (o site, na 5173, repassa /api para cá)
 npm test                      # testes (precisam do postgres e do redis do compose no ar)
 npm run typecheck             # src/ e tests/
 npm run db:seed               # dados de demonstração (-- --sala: lote novo Em andamento; -- --reset: recria tudo)

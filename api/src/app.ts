@@ -29,8 +29,11 @@ app.use(
   express.static(UPLOADS_ROOT, { immutable: true, maxAge: '365d', index: false, dotfiles: 'ignore' }),
 );
 
-app.use(helmet());
-// credentials: true para o navegador mandar os cookies de autenticação.
+// Sem HSTS: ele obrigaria HTTPS no domínio inteiro, inclusive em outros sites que estejam nele. Quem
+// quiser forçar HTTPS configura isso no proxy do servidor.
+app.use(helmet({ strictTransportSecurity: false }));
+// O front usa a mesma origem da API (nginx em produção, proxy do Vite em dev), então isto só vale para
+// clientes de outra origem listados em CORS_ORIGIN.
 app.use(cors({ origin: env.CORS_ORIGIN.split(','), credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());

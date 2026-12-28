@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { Unauthorized } from '../errors/index.js';
 import type { LoginData } from '../schemas/Auth.js';
 import Service from '../services/Auth.js';
-import { clearAuthCookies, setAuthCookies } from '../utils/cookies.js';
+import { clearAuthCookies, readAuthCookie, setAuthCookies } from '../utils/cookies.js';
 
 class Auth {
   static async login(
@@ -26,7 +26,7 @@ class Auth {
 
   static async refresh(req: Request, res: Response, next: NextFunction) {
     try {
-      const tokens = await Service.refresh(req.cookies?.['refreshToken']);
+      const tokens = await Service.refresh(readAuthCookie(req.cookies, 'refreshToken'));
 
       setAuthCookies(req, res, tokens);
 

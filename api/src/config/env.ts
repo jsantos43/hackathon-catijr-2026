@@ -3,7 +3,15 @@ import { z } from "zod";
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3333),
-  CORS_ORIGIN: z.string().default("http://localhost:5173"),
+  // Outras origens que podem chamar a API pelo navegador (separadas por vírgula). O front não precisa.
+  CORS_ORIGIN: z.string().default(""),
+
+  // Caminho em que o navegador enxerga a API (o proxy o remove antes de repassar): "/api" ou
+  // "/arremate/api". Define o path dos cookies de sessão.
+  API_PUBLIC_PATH: z
+    .string()
+    .regex(/^(\/[A-Za-z0-9_-]+)*$/, 'Use o formato "/caminho", sem barra no fim')
+    .default("/api"),
 
   DATABASE_URL: z.url(),
 
@@ -15,9 +23,10 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL: z.coerce.number().int().positive().default(7 * 24 * 60 * 60),
 
   // Fotos no disco (decisão da equipe; ver utils/storage.ts). UPLOADS_PUBLIC_URL é o endereço
-  // que o navegador usa: em produção o nginx serve /uploads direto do volume.
+  // que o navegador usa: um caminho do próprio site ("/uploads", vale para qualquer domínio e
+  // protocolo) ou uma URL completa. Em produção o nginx serve essa pasta direto do volume.
   UPLOADS_DIR: z.string().min(1).default("./uploads"),
-  UPLOADS_PUBLIC_URL: z.url().default("http://localhost:3333/uploads"),
+  UPLOADS_PUBLIC_URL: z.string().regex(/^(\/|https?:\/\/)/).default("/uploads"),
 
   // Conexões do pool do PostgreSQL. Na VM pequena, poucas bastam (cada uma custa memória no banco).
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),

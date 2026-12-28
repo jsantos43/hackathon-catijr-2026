@@ -1,6 +1,7 @@
 import { parseCookie } from 'cookie';
 import Auth from '../../services/Auth.js';
 import SessionCache from '../../services/SessionCache.js';
+import { readAuthCookie } from '../../utils/cookies.js';
 import type { IoSocket } from '../types.js';
 
 /**
@@ -12,7 +13,7 @@ class SocketAuth {
   static async handshake(socket: IoSocket, next: (err?: Error) => void) {
     try {
       const cookies = parseCookie(socket.handshake.headers.cookie ?? '');
-      const { user, sessionVersion } = await Auth.authenticate(cookies['accessToken']);
+      const { user, sessionVersion } = await Auth.authenticate(readAuthCookie(cookies, 'accessToken'));
 
       socket.data.user = user;
       socket.data.sessionVersion = sessionVersion;

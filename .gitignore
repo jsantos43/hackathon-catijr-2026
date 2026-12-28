@@ -1,2 +1,4 @@
-.env
 node_modules
+.env
+# Dados do container ao rodar a imagem de produção aqui (deploy/compose.yml)
+data/

@@ -1,9 +1,9 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { API_URL } from '../config';
+import { API_PATH } from '../config';
 import { syncServerTime } from '../lib/serverClock';
 import type { ApiErrorBody } from '../types';
 
-const baseURL = API_URL;
+const baseURL = API_PATH;
 
 // withCredentials: a sessão vive em cookies httpOnly (accessToken + refreshToken).
 const api = axios.create({ baseURL, withCredentials: true });

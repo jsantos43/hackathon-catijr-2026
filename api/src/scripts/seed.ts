@@ -22,7 +22,7 @@ import RoomState from '../services/RoomState.js';
 import { hash } from '../utils/hash.js';
 import { bidIncrementCents } from '../utils/money.js';
 import { shortName } from '../utils/names.js';
-import { uploadItemImages } from '../utils/storage.js';
+import { ensureUploadsDir, uploadItemImages } from '../utils/storage.js';
 
 export const DEMO_PASSWORD = 'arremate123';
 
@@ -226,6 +226,7 @@ const createFreshRoom = async () => {
 };
 
 const main = async () => {
+  await ensureUploadsDir();
   if (process.argv.includes('--sala')) return createFreshRoom();
   if (process.argv.includes('--reset')) await reset();
 

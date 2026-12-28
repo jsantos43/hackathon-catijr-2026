@@ -21,7 +21,7 @@ router
   )
   .post(
     '/auth/refresh',
-    Controller.refresh // Usa o cookie refreshToken (path=/auth)
+    Controller.refresh // Usa o cookie refreshToken (só enviado para /auth)
   )
   .post(
     '/auth/logout',

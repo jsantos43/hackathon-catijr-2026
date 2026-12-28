@@ -30,4 +30,8 @@ export const DURATIONS: { label: string; seconds: number }[] = [
   { label: '7 dias', seconds: 7 * 24 * 60 * 60 },
 ];
 
-export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3333';
+/**
+ * A API fica sempre na mesma origem do site, em <base>/api: em produção o nginx repassa, em dev o
+ * proxy do Vite. Assim o front funciona em qualquer domínio, caminho ou protocolo sem novo build.
+ */
+export const API_PATH = `${import.meta.env.BASE_URL}api`;

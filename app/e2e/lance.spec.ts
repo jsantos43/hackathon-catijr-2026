@@ -10,7 +10,7 @@ const auctionId = () => process.env.E2E_AUCTION_ID!;
 async function loginAs(browser: Browser, email: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.goto(`/entrar?next=/leiloes/${auctionId()}/sala`);
+  await page.goto(`./entrar?next=/leiloes/${auctionId()}/sala`);
   await page.getByLabel('E-mail').fill(email);
   await page.getByLabel('Senha').fill(PASSWORD);
   await page.locator('form button[type="submit"]').click();
@@ -28,9 +28,9 @@ async function bidMinimum(page: Page) {
 }
 
 test('visitante vê a listagem, mas precisa entrar para abrir a sala (RF04)', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Encontre seu próximo arremate' })).toBeVisible();
-  await page.goto(`/leiloes/${auctionId()}/sala`);
+  await page.goto(`./leiloes/${auctionId()}/sala`);
   await expect(page).toHaveURL(/\/entrar\?next=/);
 });
 

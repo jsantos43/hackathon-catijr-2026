@@ -1,30 +1,31 @@
+# Bancos de dados para desenvolvimento: `docker compose up -d`
+# A API e o front rodam com o Node instalado na máquina (veja o README).
+# Produção: deploy/compose.yml
 name: leilao
 
 services:
   postgres:
     image: postgres:17-alpine
-    restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-leilao}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-leilao}
-      POSTGRES_DB: ${POSTGRES_DB:-leilao}
+      POSTGRES_USER: leilao
+      POSTGRES_PASSWORD: leilao
+      POSTGRES_DB: leilao
       TZ: UTC
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U leilao -d leilao"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
-    image: redis:7-alpine
-    restart: unless-stopped
+    image: redis:8-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -32,62 +33,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-
-  # API em modo dev, sem build de imagem: a pasta ./api é montada direto no container
-  # (bind mount), então editar um arquivo no host recarrega a API na hora (tsx watch).
-  api:
-    image: node:24-slim
-    working_dir: /app
-    # Mesmo usuário do host, para os arquivos criados pelo container (node_modules,
-    # client do Prisma) não ficarem como root na sua pasta.
-    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
-    command: >
-      sh -c "[ -d node_modules ] || npm ci;
-             npx prisma generate &&
-             npx prisma migrate deploy &&
-             npm run dev"
-    volumes:
-      - ./api:/app
-    env_file:
-      - path: ./api/.env
-        required: false
-    # Sobrescreve o que no api/.env aponta para localhost: dentro da rede do compose
-    # os serviços se chamam pelo nome.
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-leilao}:${POSTGRES_PASSWORD:-leilao}@postgres:5432/${POSTGRES_DB:-leilao}?schema=public
-      REDIS_URL: redis://redis:6379
-      # Fotos em ./api/uploads (montada em /app); a API serve /uploads em dev.
-      UPLOADS_DIR: /app/uploads
-      UPLOADS_PUBLIC_URL: http://localhost:${API_PORT:-3333}/uploads
-      PRISMA_HIDE_UPDATE_MESSAGE: "1"
-    ports:
-      - "${API_PORT:-3333}:3333"
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # Front (Vite) em modo dev, mesmo esquema da API: ./app montada no container, hot reload.
-  # VITE_API_URL é lida pelo navegador, então continua apontando para localhost:3333.
-  app:
-    image: node:24-slim
-    working_dir: /app
-    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
-    command: >
-      sh -c "[ -d node_modules ] || npm ci;
-             npm run dev -- --host 0.0.0.0 --port 5173 --strictPort"
-    volumes:
-      - ./app:/app
-    env_file:
-      - path: ./app/.env
-        required: false
-    ports:
-      - "${APP_PORT:-5173}:5173"
-    depends_on:
-      - api
-    restart: unless-stopped
 
 volumes:
   postgres_data:

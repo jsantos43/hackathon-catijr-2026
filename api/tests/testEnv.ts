@@ -17,7 +17,8 @@ export const testEnv: Record<string, string> = {
   DATABASE_URL: TEST_DATABASE_URL,
   REDIS_URL: TEST_REDIS_URL,
   JWT_SECRET: 'segredo-dos-testes-com-mais-de-16',
-  CORS_ORIGIN: 'http://localhost:5173',
+  // Os testes falam direto com a API, sem proxy na frente.
+  API_PUBLIC_PATH: '',
   // Fotos: o upload em si é um mock (tests/setup.ts), mas o multer grava os temporários aqui.
   UPLOADS_DIR: path.join(os.tmpdir(), 'arremate-test-uploads'),
   UPLOADS_PUBLIC_URL: 'http://localhost:3333/uploads',

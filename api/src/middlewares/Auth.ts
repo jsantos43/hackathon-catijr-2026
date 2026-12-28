@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { Forbidden } from '../errors/index.js';
 import Service, { type Permission } from '../services/Auth.js';
+import { readAuthCookie } from '../utils/cookies.js';
 
 /**
  * Exige sessão válida (cookie httpOnly `accessToken`) e preenche `req.user`.
@@ -11,7 +12,7 @@ class Auth {
   static require(permission: Permission) {
     return async (req: Request<{ id?: string }>, _res: Response, next: NextFunction) => {
       try {
-        const { user, sessionVersion } = await Service.authenticate(req.cookies?.['accessToken']);
+        const { user, sessionVersion } = await Service.authenticate(readAuthCookie(req.cookies, 'accessToken'));
 
         req.user = user;
         req.sessionVersion = sessionVersion;

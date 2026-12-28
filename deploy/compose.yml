@@ -1,0 +1,32 @@
+# Produção. No servidor basta este arquivo:
+#   docker compose up -d                          (iniciar)
+#   docker compose pull && docker compose up -d   (atualizar)
+name: arremate
+
+services:
+  arremate:
+    image: ghcr.io/jsantos43/arremate:latest
+    container_name: arremate
+    restart: unless-stopped
+    # Tempo para os bancos fecharem com segurança
+    stop_grace_period: 30s
+    ports:
+      # AJUSTE: porta do servidor (à esquerda), a mesma do proxy_pass no nginx do servidor.
+      # O 127.0.0.1 deixa a porta acessível só para esse nginx. Sem proxy na frente, use '80:80'.
+      - '127.0.0.1:9001:80'
+    environment:
+      # AJUSTE: caminho onde o site fica
+      #   ""          -> arremate.meusite.com ou meusite.com
+      #   "/arremate" -> meusite.com/arremate
+      BASE_PATH: '/arremate'
+    volumes:
+      # AJUSTE: pasta do servidor (à esquerda) que guarda banco, Redis, fotos e segredo do login
+      - ./data:/data
+    # Cabe numa VM de 1 GB
+    mem_limit: 700m
+    # Sem limite, os logs crescem até encher o disco
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'

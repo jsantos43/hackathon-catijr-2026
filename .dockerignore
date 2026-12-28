@@ -1,0 +1,17 @@
+# Só o que a imagem precisa entra no build. O .env e as fotos nunca podem ir para a imagem.
+**/node_modules
+**/dist
+**/.env
+**/data
+.git
+.github
+design
+api/src/generated
+api/tests
+api/uploads
+app/e2e
+app/test-results
+app/playwright-report
+*.md
+*.pdf
+*.txt
